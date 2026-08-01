@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel de la imprenta</title>
+<style>
+  body { font-family: system-ui, Arial, sans-serif; background:#f3f4f6; margin:0; padding:20px; }
+  h1 { font-size:20px; }
+  table { width:100%; border-collapse:collapse; background:#fff; border-radius:8px; overflow:hidden; }
+  th, td { padding:10px; text-align:left; border-bottom:1px solid #e5e7eb; font-size:14px; }
+  th { background:#f9fafb; }
+  .badge { padding:3px 8px; border-radius:6px; font-size:12px; font-weight:600; }
+  .b-pendiente_efectivo { background:#fef3c7; color:#92400e; }
+  .b-pendiente_pago { background:#e0e7ff; color:#3730a3; }
+  .b-aprobado { background:#d1fae5; color:#065f46; }
+  .b-impreso { background:#e5e7eb; color:#374151; }
+  button { padding:6px 12px; border:none; border-radius:6px; background:#1d4ed8; color:#fff; cursor:pointer; }
+  select { margin-bottom:16px; padding:6px; }
+</style>
+</head>
+<body>
+<h1>📋 Panel de pedidos</h1>
+<select id="filtro">
+  <option value="">Todos</option>
+  <option value="pendiente_efectivo">Pendiente de pago en efectivo</option>
+  <option value="pendiente_pago">Pendiente de Mercado Pago</option>
+  <option value="aprobado">Aprobado (esperando imprimir)</option>
+  <option value="impreso">Impreso</option>
+</select>
+<table>
+  <thead>
+    <tr><th>Cliente</th><th>Archivo</th><th>Detalle</th><th>Precio</th><th>Estado</th><th></th></tr>
+  </thead>
+  <tbody id="tbody"></tbody>
+</table>
+
+<script>
+const API_URL = "http://localhost:4000"; // cambiar por la URL real del backend
+const el = id => document.getElementById(id);
+
+async function cargar() {
+  const estado = el("filtro").value;
+  const url = estado ? `${API_URL}/api/orders?estado=${estado}` : `${API_URL}/api/orders`;
+  const res = await fetch(url);
+  const pedidos = await res.json();
+  el("tbody").innerHTML = pedidos.map(p => `
+    <tr>
+      <td>${p.nombre_cliente || "-"}<br><small>${p.telefono_cliente || ""}</small></td>
+      <td>${p.archivo_original}</td>
+      <td>${p.tipo_papel === "foto" ? "Foto " + p.tamano_foto : "Común " + p.tamano_papel}
+          ${p.color ? "· Color" : "· B/N"} · ${p.copias} copia(s)
+          ${p.doble_faz ? "· Doble faz" : ""} · ${p.impresora_destino}</td>
+      <td>$${p.precio_total.toLocaleString("es-AR")}</td>
+      <td><span class="badge b-${p.estado}">${p.estado}</span></td>
+      <td>${p.estado === "pendiente_efectivo" ? `<button onclick="aprobar('${p.id}')">Confirmar pago</button>` : ""}</td>
+    </tr>
+  `).join("");
+}
+
+async function aprobar(id) {
+  await fetch(`${API_URL}/api/orders/${id}/aprobar`, { method: "POST" });
+  cargar();
+}
+
+el("filtro").addEventListener("change", cargar);
+cargar();
+setInterval(cargar, 10000); // refresca cada 10s
+</script>
+</body>
+</html>
